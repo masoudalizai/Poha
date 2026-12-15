@@ -1,47 +1,30 @@
 {
   "expo": {
-    "name": "OfflineLLM",
+    "name": "پوهه",
     "slug": "OfflineLLM",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
-    "scheme": "offlinellm",
+    "icon": "./assets/images/poha.png",
+    "scheme": "poha",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "bundleIdentifier": "com.masoudalizai.offlinellm",
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/images/poha.png"
     },
     "android": {
-      "package": "com.masoudalizai.offlinellm",
-      "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
-      },
       "predictiveBackGestureEnabled": false
     },
     "web": {
       "output": "static",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/images/poha.png"
     },
     "plugins": [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
-        }
-      ],
-      "llama.rn",
-      [
-        "expo-build-properties",
-        {
-          "ios": {
-            "enableSceneSupport": true
-          }
+          "backgroundColor": "#FCF9F2",
+          "image": "./assets/images/poha.png",
+          "imageWidth": 124
         }
       ]
     ],
