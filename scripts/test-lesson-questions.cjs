@@ -62,4 +62,26 @@ for (const phrase of ["این درس را تشریح کن", "موضوعش را �
 for (const phrase of ["سوالات این درس را حل کن", "د دې درس پوښتنې حل کړه.", "Answer questions 2 and 3."]) {
   assert.equal(isLessonQuestionRequest(phrase), true, phrase);
 }
+// An exercise inside a quotation must not turn the surrounding prose into exercises.
+const quotedExercise = [
+  "## Equations",
+  "1. Why is this a worked example?",
+  "> **Questions**",
+  "> ۱. What is the unknown?",
+  "> ۲. Which operation isolates it?",
+  "1. Why does the book give this example?",
+  "## Review questions",
+  "1. Solve the equation.",
+  "۱۲",
+].join("\r\n");
+assert.deepEqual(lessonQuestionSpans("Equations", quotedExercise), [[3, 4], [4, 5], [7, 8]]);
+
+for (const phrase of [
+  "Answer these questions: What is mass?",
+  "Solve these problems:\n1. Find the force.",
+  "این سوال‌ها را حل کن: کتله چیست؟",
+]) {
+  assert.equal(isLessonQuestionRequest(phrase), false, "Keep pasted questions with their text: " + phrase);
+}
+assert.equal(isLessonQuestionRequest("Please solve these for me!"), true);
 console.log(`${books.length} books, ${sections} sections, and ${exerciseItems} exercise items checked across Grades 7–12.`);

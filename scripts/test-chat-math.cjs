@@ -33,4 +33,16 @@ const nested = renderLessonMarkup(String.raw`$\text{A } {a \Rightarrow b}$`, "",
 assert.equal((nested.match(/class="chat-equation-step"/g) ?? []).length, 1);
 assert.doesNotMatch(nested, /katex-error/);
 assert.match(renderLessonMarkup("$$3x+3=-7$$", "", "", "chat"), /class="equation" dir="ltr"/);
+// Preserve the excerpt's words and simple formatting without creating navigation or active HTML.
+const excerpt = renderLessonMarkup(
+  'متن <strong>کتاب</strong> [فصل](https://example.test) ![شکل](https://example.test/figure.png) <span class="note">یادداشت</span>',
+  "", "", "chat",
+);
+assert.match(excerpt, /متن <strong>کتاب<\/strong> فصل شکل یادداشت/);
+assert.doesNotMatch(excerpt, /href=|src=|<img\b|<span\b/);
+
+const { decodeReaderEntities } = require("../src/tutor-redesign/reader-entities.ts");
+assert.equal(decodeReaderEntities("درس&zwnj;ها &#x1F4D6; &#8722;"), "درس‌ها 📖 −");
+assert.equal(decodeReaderEntities("&#0; &#xD800; &#x110000; &unknown; &amp;lt;"),
+  "&#0; &#xD800; &#x110000; &unknown; &lt;");
 console.log("Verified clear chat equations, intact inline prose and matching lesson math.");
