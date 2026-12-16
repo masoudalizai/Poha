@@ -109,11 +109,20 @@ several teams, set `export POHA_TEAM="YOURTEAMID"` before running it. With
 multiple devices connected, copy the iPhone's Identifier from Xcode →
 Devices and Simulators and run `npm run iphone -- DEVICE_UDID`.
 
-The installer stages the project in `~/Library/Caches/PohaUSB/project`,
-installs locked dependencies, builds an Expo SDK 58 Release app and copies the
-verified assets into `Library/Application Support/.poha` in the app's private
-container. Leave the phone unlocked until Poha launches. Allow development
-signing and trust the developer profile on the phone if prompted.
+The installer builds an Expo SDK 58 Release app in a shared Mac cache.
+It checks the signed app's bundle identifier and asset layout before changing
+the phone. If the cached build fails these checks, unset `POHA_SKIP_BUILD`
+and rerun `npm run iphone`. Leave the phone unlocked until Poha launches.
+Trust the developer profile on the phone if prompted.
+
+On a first install, Poha needs an app container before files can transfer.
+On upgrades, the installer stages version 9 in a separate directory before
+installing the new app. Run **Settings → Check tutor** to activate the complete
+set in `Library/Application Support/.poha-v9`. The first upgrade from the
+older layout needs about 7 GB of additional free space because the old
+`.poha` folder stays available for rollback. Later renewals reuse the active
+version 9 files. If a transfer stops, reconnect and rerun the same command
+with the same bundle identifier. Do not delete the app.
 
 For another iPhone, repeat the USB step with that phone. With a free
 [Apple Personal Team](https://developer.apple.com/support/compare-memberships/),
@@ -207,10 +216,21 @@ node --test tests/*.test.cjs
 npm run test:physics
 node scripts/test-lesson-questions.cjs
 node scripts/test-chat-math.cjs
-python3 -B tests/test_prepare_poha.py
+python3 -B -m unittest discover -s tests
 ```
 
 The illustrated layout lives at `/` and the classic layout at `/classic`.
-To rebuild the bundled reader from the original external vector library,
-run `python3 scripts/bundle-lessons.py`. The public index already works
-with the lessons checked into this repository.
+
+### Rebuild lessons from the original vector library
+
+This optional step regenerates the reader content in `assets/lessons/`.
+The checked-in lessons already work with the public Kaggle index.
+
+Place the external library at `../my tech/vector-library/` relative to the
+repository root. The script reads both of these files:
+
+- `../my tech/vector-library/config.json` lists the books and their metadata.
+- `../my tech/vector-library/data/chunks.jsonl` supplies the ordered textbook
+  passages, headings and character offsets.
+
+From the repository root, run `python3 scripts/bundle-lessons.py`.
