@@ -9,8 +9,10 @@ import React
 
 private enum SearchError: Error { case invalidWeights, invalidIndex, database }
 
+private let activeAssets = URL.applicationSupportDirectory.appending(path: ".poha-v9")
+
 private actor TextbookIndex {
-    private let root = URL.applicationSupportDirectory.appending(path: ".poha")
+    private let root = activeAssets
     private var encoder: (EmbeddingGemma, any Tokenizers.Tokenizer)?
 
     private func embedding(_ query: String) async throws -> [Float] {
@@ -127,12 +129,18 @@ final class PohaSearch: NSObject {
 
     @objc(status:reject:)
     func status(_ resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock) {
-        var dir = URL.applicationSupportDirectory.appending(path: ".poha")
+        let manager = FileManager.default
+        let staged = URL.applicationSupportDirectory.appending(path: ".poha-v9.incoming")
+        let activate = !manager.fileExists(atPath: activeAssets.path)
+        var dir = activate ? staged : activeAssets
         let model = "gemma-4-E4B-pedagogy1K.Q4_K_M.gguf"
         let expected = ["vectors.bin": 19869696, "metadata.sqlite": 69472256,
                         "embedding/tokenizer.json": 1, "embedding/model.safetensors": 1,
                         "embedding/2_Dense/model.safetensors": 1, "embedding/3_Dense/model.safetensors": 1]
         do {
+            guard try String(contentsOf: dir.appending(path: "ready"), encoding: .utf8) == "v9-staged" else {
+                throw SearchError.invalidWeights
+            }
             var options = URLResourceValues()
             options.isExcludedFromBackup = true
             try dir.setResourceValues(options)
@@ -143,7 +151,9 @@ final class PohaSearch: NSObject {
                 let actual = try dir.appending(path: file).resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
                 guard size == 1 ? actual > 0 : actual == size else { throw SearchError.invalidIndex }
             }
-            resolve(["books": 67, "model": dir.appending(path: model).path])
+            // Same-volume rename publishes the complete set without touching the legacy .poha folder.
+            if activate { try manager.moveItem(at: staged, to: activeAssets) }
+            resolve(["books": 67, "model": activeAssets.appending(path: model).path])
         } catch { reject("assets", String(describing: error), error) }
     }
 

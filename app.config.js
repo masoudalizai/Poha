@@ -5,6 +5,7 @@ module.exports = ({ config }) => {
   config.ios = {
     ...config.ios,
     bundleIdentifier: process.env.POHA_BUNDLE_ID || "com.masoudalizai.poha",
+    infoPlist: { ...config.ios?.infoPlist, PohaAssetLayout: "v9-staged" },
     deploymentTarget: "17.0",
   };
   if (endpoint.startsWith("http://")) {
