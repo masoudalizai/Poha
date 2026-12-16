@@ -9,13 +9,12 @@ import React
 
 private enum SearchError: Error { case invalidWeights, invalidIndex, database }
 
-private let activeAssets = URL.applicationSupportDirectory.appending(path: ".poha-v9")
+private let assetRelease = Result { try OfflineAssets.bundled() }
 
 private actor TextbookIndex {
-    private let root = activeAssets
     private var encoder: (EmbeddingGemma, any Tokenizers.Tokenizer)?
 
-    private func embedding(_ query: String) async throws -> [Float] {
+    private func embedding(_ query: String, root: URL) async throws -> [Float] {
         let dir = root.appending(path: "embedding")
         if encoder == nil {
             let tokenizer = try await AutoTokenizer.from(modelFolder: dir)
@@ -50,9 +49,14 @@ private actor TextbookIndex {
     }
 
     func search(_ query: String, filters: NSDictionary) async throws -> [[String: Any]] {
-        let vector = try await embedding(query)
+        let assets = try assetRelease.get()
+        let root = try assets.activate(in: .applicationSupportDirectory)
+        let vector = try await embedding(query, root: root)
         let data = try Data(contentsOf: root.appending(path: "vectors.bin"), options: .mappedIfSafe)
-        guard data.count == 19404 * 1024 else { throw SearchError.invalidIndex }
+        let rowBytes = vector.count * MemoryLayout<Float>.stride
+        guard Int64(data.count) == assets.sizes["vectors.bin"], data.count.isMultiple(of: rowBytes)
+        else { throw SearchError.invalidIndex }
+        let rowCount = data.count / rowBytes
         var database: OpaquePointer?
         defer { sqlite3_close(database) }
         guard sqlite3_open_v2(root.appending(path: "metadata.sqlite").path, &database,
@@ -83,9 +87,9 @@ private actor TextbookIndex {
                 if result == SQLITE_DONE { break }
                 guard result == SQLITE_ROW else { throw SearchError.database }
                 let row = sqlite3_column_int(rows, 0)
-                guard (0..<19404).contains(row) else { throw SearchError.invalidIndex }
+                guard row >= 0, Int(row) < rowCount else { throw SearchError.invalidIndex }
                 var score: Float = 0
-                vDSP_dotpr(base + Int(row) * 256, 1, vector, 1, &score, 256)
+                vDSP_dotpr(base + Int(row) * vector.count, 1, vector, 1, &score, vDSP_Length(vector.count))
                 ranked.append((row, score))
             }
         }
@@ -121,6 +125,13 @@ private actor TextbookIndex {
 @objc(PohaSearch)
 final class PohaSearch: NSObject {
     private let index = TextbookIndex()
+    override init() {
+        super.init()
+        // A first launch may precede the USB transfer. Status and search retry
+        // activation and report errors once the student needs the tutor.
+        _ = try? assetRelease.get().activate(in: .applicationSupportDirectory)
+    }
+
     @objc static func requiresMainQueueSetup() -> Bool { false }
 
     @objc func constantsToExport() -> [AnyHashable: Any] {
@@ -129,31 +140,10 @@ final class PohaSearch: NSObject {
 
     @objc(status:reject:)
     func status(_ resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock) {
-        let manager = FileManager.default
-        let staged = URL.applicationSupportDirectory.appending(path: ".poha-v9.incoming")
-        let activate = !manager.fileExists(atPath: activeAssets.path)
-        var dir = activate ? staged : activeAssets
-        let model = "gemma-4-E4B-pedagogy1K.Q4_K_M.gguf"
-        let expected = ["vectors.bin": 19869696, "metadata.sqlite": 69472256,
-                        "embedding/tokenizer.json": 1, "embedding/model.safetensors": 1,
-                        "embedding/2_Dense/model.safetensors": 1, "embedding/3_Dense/model.safetensors": 1]
         do {
-            guard try String(contentsOf: dir.appending(path: "ready"), encoding: .utf8) == "v9-staged" else {
-                throw SearchError.invalidWeights
-            }
-            var options = URLResourceValues()
-            options.isExcludedFromBackup = true
-            try dir.setResourceValues(options)
-            // The USB installer checks SHA-256. Catch incomplete transfers here.
-            let bytes = try dir.appending(path: model).resourceValues(forKeys: [.fileSizeKey]).fileSize
-            guard bytes == 5_331_575_232 else { throw SearchError.invalidWeights }
-            for (file, size) in expected {
-                let actual = try dir.appending(path: file).resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-                guard size == 1 ? actual > 0 : actual == size else { throw SearchError.invalidIndex }
-            }
-            // Same-volume rename publishes the complete set without touching the legacy .poha folder.
-            if activate { try manager.moveItem(at: staged, to: activeAssets) }
-            resolve(["books": 67, "model": activeAssets.appending(path: model).path])
+            let assets = try assetRelease.get()
+            let root = try assets.activate(in: .applicationSupportDirectory)
+            resolve(["books": assets.books, "model": root.appending(path: assets.model).path])
         } catch { reject("assets", String(describing: error), error) }
     }
 

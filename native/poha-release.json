@@ -1,0 +1,42 @@
+{
+  "layout": "v9-staged",
+  "active": ".poha-v9",
+  "incoming": ".poha-v9.incoming",
+  "books": 67,
+  "model": "gemma-4-E4B-pedagogy1K.Q4_K_M.gguf",
+  "modelDataset": "mohammadmasoudalizai/poha-gemma-4-e4b-merge-v9/1",
+  "modelSHA256": "9e27be3cbb63b3db310e9c5342654d3f367ab885a8cce96b63c77f44bf93013c",
+  "indexDataset": "mohammadmasoudalizai/poha-textbook-index/1",
+  "indexSHA256": {
+    "metadata.sqlite": "153f6abc5c62c7c30791c6c40fc1322525a93d7ca75b774edcc49d04ed9658a7",
+    "vectors.bin": "8bbf968b3247d1cf71e99c6aa451b5fbcd7e5ae9726b49876a3d5b7a5334c4a9"
+  },
+  "embedding": {
+    "manifest": "embedding-model-files.json",
+    "sha256": "1f3754e97468ccaa8bd8bb53766f5a5bf8aac0014fa90712e532843c5ab6202d",
+    "modelId": "google/embeddinggemma-300m",
+    "revision": "57c266a740f537b4dc058e1b0cda161fd15afa75"
+  },
+  "sizes": {
+    "gemma-4-E4B-pedagogy1K.Q4_K_M.gguf": 5331575232,
+    "metadata.sqlite": 69472256,
+    "vectors.bin": 19869696,
+    "embedding/1_Pooling/config.json": 312,
+    "embedding/2_Dense/config.json": 134,
+    "embedding/2_Dense/model.safetensors": 9437272,
+    "embedding/3_Dense/config.json": 134,
+    "embedding/3_Dense/model.safetensors": 9437272,
+    "embedding/added_tokens.json": 35,
+    "embedding/build-revision.json": 109,
+    "embedding/config.json": 1488,
+    "embedding/config_sentence_transformers.json": 997,
+    "embedding/generation_config.json": 133,
+    "embedding/model.safetensors": 1211486072,
+    "embedding/modules.json": 573,
+    "embedding/sentence_bert_config.json": 58,
+    "embedding/special_tokens_map.json": 662,
+    "embedding/tokenizer.json": 33385008,
+    "embedding/tokenizer.model": 4689074,
+    "embedding/tokenizer_config.json": 1155346
+  }
+}
