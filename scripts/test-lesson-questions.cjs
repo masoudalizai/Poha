@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const ts = require("typescript");
 
-const source = fs.readFileSync(path.join(__dirname, "../src/tutor-redesign/lesson-questions.ts"), "utf8");
+const source = fs.readFileSync(path.join(__dirname, "../src/tutor/lesson-questions.ts"), "utf8");
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
 const parsed = { exports: {} };
 new Function("module", "exports", compiled)(parsed, parsed.exports);

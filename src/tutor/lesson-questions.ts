@@ -1,4 +1,6 @@
-import { type Locale } from "./ui";
+import type { Language } from "./content";
+
+type Locale = Language | "english";
 
 const exerciseHeading = /^(?:(?:س[ؤو]ال(?:ات|[‌ ]?های?)?|پرسش(?:[‌ ]?های?)?|تمرین(?:[‌ ]?ها|ات|ونه)?|فعالیت(?:[‌ ]?ها|ونه)?|پوښتن[ېه])(?:[\s:：].*)?|خود[‌ ]?آزمایی|ارزیابی|حل کنید|فکر کنید|کورن[ۍی] دنده|(?:review )?questions?|exercises?|practice|activit(?:y|ies)|homework|discussion)[\s:：.؟?]*$/iu;
 const itemMarker = /^\s*(?:[-*+]\s+|[\d۰-۹٠-٩]{1,3}[.)–-]\s*|[\d۰-۹٠-٩]{1,2}[ \t]+|[a-z][.)]\s+)/i;

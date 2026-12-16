@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
-import type { Conversation } from "../tutor/Chat";
+import type { Conversation } from "../tutor/tutor-common";
 import { grades, isGrade, subjectsForGrade, type Grade, type Subject } from "../tutor/content";
 import type { PendingAnswer, TutorSearch, TutorSource } from "../tutor/tutor-service";
 import { formatTutorText } from "../tutor/tutor-text";
 import LessonContent from "./LessonContent";
-import { lessonChatLanguage } from "./lesson-questions";
+import { lessonChatLanguage } from "../tutor/lesson-questions";
 import { SearchBox } from "./Study";
 import { Action, Brand, Copy, gradeLabel, Mark, Page, Panel, say, styles, SubjectMark, subjectLabel, useTheme, Words, type Locale } from "./ui";
 

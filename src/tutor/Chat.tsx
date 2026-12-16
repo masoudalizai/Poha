@@ -4,17 +4,7 @@ import { digits, displayGrade, examples, tr, ui, type Grade, type Language, type
 import { Button, Card, Icon, IconButton, IconTile, Ink, shared, usePalette } from "./design";
 import SubjectBar from "./SubjectBar";
 import { formatTutorText } from "./tutor-text";
-import type { PendingAnswer, TutorSearch, TutorSource } from "./tutor-service";
-
-type TutorMessage = {
-  role: "tutor"; text: string; sources?: TutorSource[];
-  kind?: "answer" | "clarification" | "source-only" | "error" | "stopped";
-  grade?: TutorSearch["grade"]; subject?: Subject; topicQuery?: string;
-  summary?: string;
-  language?: Language | "english";
-};
-export type Message = { role: "student"; text: string } | TutorMessage;
-export type Conversation = { id: string; updatedAt: number; messages: Message[]; search?: TutorSearch; lessonId?: string };
+import type { Conversation, PendingAnswer, TutorSource } from "./tutor-common";
 
 function TextbookSources({ sources, language }: { sources: TutorSource[]; language: Language }) {
   const [expanded, setExpanded] = useState(false);
