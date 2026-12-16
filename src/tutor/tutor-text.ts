@@ -1,6 +1,10 @@
 export function formatTutorText(text: string) {
   const symbols: Record<string, string> = {
     Rightarrow: "⇒ ", rightarrow: "→ ", infty: "∞", partial: "∂", prime: "′", left: "", right: "",
+    alpha: "α", beta: "β", gamma: "γ", delta: "δ", epsilon: "ε", varepsilon: "ϵ",
+    lambda: "λ", sigma: "σ", phi: "ϕ", varphi: "φ", nu: "ν", chi: "χ", psi: "ψ",
+    Gamma: "Γ", Sigma: "Σ", Omega: "Ω", Phi: "Φ",
+    neq: "≠", ne: "≠", geq: "≥", ge: "≥", leq: "≤", equiv: "≡", div: "÷",
     sum: "∑", Delta: "Δ", tau: "τ", theta: "θ", rho: "ρ", eta: "η", pi: "π",
     times: "×", cdot: "·", approx: "≈", pm: "±", perp: "⊥", quad: "  ", qquad: "   ",
     omega: "ω", mu: "μ", to: "→", le: "≤", oplus: "⊕", int: "∫", circ: "°",
@@ -21,28 +25,38 @@ export function formatTutorText(text: string) {
     const characters = Array.from(label, (c) => subscript[c] ?? lowered[numbers.indexOf(c)]);
     return characters.every(Boolean) ? characters.join("") : "_(" + label + ")";
   };
+  function groups(input: string) {
+    // Consume innermost groups first. Bound the work for malformed model output.
+    for (let depth = 0; depth < 32; depth++) {
+      const next = input
+        .replace(/\\sqrt\s*\{([^{}]+)\}/g, "√($1)")
+        .replace(/\\[dt]?frac\s*(?:\{([^{}]+)\}|(\d))\s*(?:\{([^{}]+)\}|(\d))(\s*[\^⁰¹²³⁴⁵⁶⁷⁸⁹])?/g,
+          (_, a, b, c, d, power) => {
+            const top = a ?? b;
+            const bottom = c ?? d;
+            const quotient = top === "1" && bottom === "2" ? "½" : "(" + top + ")/(" + bottom + ")";
+            return power ? "(" + quotient + ")" + power.trim() : quotient;
+          })
+        .replace(/\^\{([0-9+-]+)\}|\^([0-9])/g, (_match, group: string | undefined, digit: string) =>
+          Array.from(group ?? digit, (c) => raised[numbers.indexOf(c)]).join(""))
+        .replace(/\^\{([^{}]+)\}/g, "^($1)");
+      if (input === next) break;
+      input = next;
+    }
+    return input;
+  }
   return text.replace(/^\s{0,3}#{1,6}\s+/gm, "").replace(/\*\*|__/g, "").replace(/^> ?/gm, "")
-    .replace(/\\\(([\s\S]*?)\\\)|\\\[([\s\S]*?)\\\]|\$\$([\s\S]*?)\$\$|\$([^\n$]+)\$/g,
+    .replace(/\\\(([\s\S]*?)\\\)|\\\[([\s\S]*?)\\\]|\$\$([\s\S]*?)\$\$|\\\$|\$(?!\s)([^$\n]*[^\s$\\])\$(?!\d)/g,
       (_, inline: string | undefined, display: string | undefined, displayDollar: string | undefined, inlineDollar: string | undefined) => {
-        const formula = (inline ?? display ?? displayDollar ?? inlineDollar ?? "")
+        if (_ === "\\$") return "$";
+        const formula = groups((inline ?? display ?? displayDollar ?? inlineDollar ?? "")
           .replace(/\\rm\b\s*/g, "").replace(/\\[, ]/g, " ")
           .replace(/\\%/g, "%").replace(/\^\\circ\b/g, "°")
-          .replace(/\^\{([0-9+-]+)\}|\^([0-9])/g, (_match, group: string | undefined, digit: string) =>
-            Array.from(group ?? digit, (c) => raised[numbers.indexOf(c)]).join(""))
           .replace(/\\(?:mathrm|text)\s*(?:\{([^{}]*)\}|([A-Za-z]))/g, (_match, group, letter) => group ?? letter)
           .replace(/\\([a-zA-Z]+)( ?)/g, (command: string, name: string) => symbols[name] ?? command)
           .replace(accentPattern, addAccent).replace(accentPattern, addAccent)
           .replace(/_([A-Za-z0-9])/g, lowerSubscript)
-          .replace(/_\{([^{}]+)\}/g, lowerSubscript)
-          .replace(/\^\{([^{}]+)\}/g, "^($1)")
-          .replace(/\\[dt]?frac\s*(?:\{([^{}]+)\}|(\d))\s*(?:\{([^{}]+)\}|(\d))/g,
-            (_match, topGroup, topDigit, bottomGroup, bottomDigit) => {
-              const top = topGroup ?? topDigit;
-              const bottom = bottomGroup ?? bottomDigit;
-              return top === "1" && bottom === "2" ? "½" : "(" + top + ")/(" + bottom + ")";
-            })
-          .replace(/\(1\)\/\(2\)/g, "½")
-          .replace(/\\sqrt\{([^{}]+)\}/g, "√($1)")
+          .replace(/_\{([^{}]+)\}/g, lowerSubscript))
           .trim();
         // Keep each line of a long derivation left-to-right inside Dari or Pashto prose.
         const steps = formula.split("=");
@@ -54,4 +68,3 @@ export function formatTutorText(text: string) {
         return "\u2066" + formula + "\u2069";
       });
 }
-

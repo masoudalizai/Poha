@@ -1,3 +1,4 @@
+import { restoreConversations, withQuestion } from "./saved-data";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState } from "react";
@@ -33,12 +34,6 @@ const tabs = [
 
 type Tab = typeof tabs[number]["id"];
 
-function validConversation(value: Conversation) {
-  return typeof value?.id === "string" && Number.isFinite(value.updatedAt) &&
-    Array.isArray(value.messages) && value.messages.length > 0 &&
-    value.messages.every((message) => (message?.role === "student" || message?.role === "tutor") && typeof message.text === "string");
-}
-
 function restore(): SavedState {
   const raw = readSavedState();
   if (!raw) return initial;
@@ -49,13 +44,14 @@ function restore(): SavedState {
     language: saved.language === "pashto" ? "pashto" : "dari",
     grade: isGrade(saved.grade) ? saved.grade : initial.grade,
     appearance: saved.appearance === "dark" || saved.appearance === "system" ? saved.appearance : "light",
-    conversations: Array.isArray(saved.conversations) ? saved.conversations.filter(validConversation) : [],
+    conversations: restoreConversations(saved.conversations),
     physicsQuizHistory: saved.physicsQuizHistory && typeof saved.physicsQuizHistory === "object" ? saved.physicsQuizHistory : {},
   };
 }
 
 export default function TutorApp() {
   const [saved, setSaved] = useState(initial);
+  const restoreFailed = useRef(false);
   const [ready, setReady] = useState(false);
   const [storageError, setStorageError] = useState(false);
   const [tab, setTab] = useState<Tab>("chat");
@@ -74,20 +70,31 @@ export default function TutorApp() {
       setSaved(state);
       setActive(state.conversations[0]?.id);
     } catch {
+      restoreFailed.current = true;
       setStorageError(true);
     }
     setReady(true);
   }, []);
 
   useEffect(() => {
-    if (!ready || !saved.started) return;
-    try {
-      writeSavedState(JSON.stringify(saved));
-      setStorageError(false);
-    } catch {
-      setStorageError(true);
+    if (!ready || restoreFailed.current || !saved.started) return;
+    let current = true;
+    async function save() {
+      try {
+        await writeSavedState(JSON.stringify(saved));
+        if (current) setStorageError(false);
+      } catch {
+        if (current) setStorageError(true);
+      }
     }
+    void save();
+    return () => { current = false; };
   }, [ready, saved]);
+
+  useEffect(() => () => {
+    inFlight.current?.abort();
+    inFlight.current = null;
+  }, []);
 
   async function send(text: string) {
     if (inFlight.current) return;
@@ -96,7 +103,8 @@ export default function TutorApp() {
     const now = Date.now();
     const id = active ?? `${now}-${Math.random().toString(36).slice(2, 9)}`;
     const previous = conversations.find((item) => item.id === id);
-    const turns = recentTutorTurns(previous?.messages ?? [], { grade, subject });
+    const messages = withQuestion(previous?.messages ?? [], text);
+    const turns = recentTutorTurns(messages.slice(0, -1), { grade, subject });
     setActive(id);
     setPending({ id, stage: "load", text: "" });
     setSaved((current) => ({
@@ -104,7 +112,7 @@ export default function TutorApp() {
       conversations: [{
         id,
         updatedAt: now,
-        messages: [...(current.conversations.find((item) => item.id === id)?.messages ?? []), { role: "student", text }],
+        messages,
       }, ...current.conversations.filter((item) => item.id !== id)],
     }));
 
@@ -129,6 +137,7 @@ export default function TutorApp() {
       reply = { role: "tutor", kind: "error", text: tr(language, ui.tutorErrors[error instanceof TutorError ? error.code : "failed"]) };
     }
 
+    if (inFlight.current !== controller) return;
     setSaved((current) => ({
       ...current,
       conversations: current.conversations.map((item) =>

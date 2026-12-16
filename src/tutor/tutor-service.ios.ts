@@ -59,7 +59,7 @@ export async function askTutor(
     if (grade) filters.grade = String(grade);
     if (subject) filters.subject = subjectApiNames[subject] ?? subjects[subject].english;
     const exercises = lesson ? await lessonScope(lesson, filters) : [];
-    const previous = typeof context === "string" ? context : context.at(-1)?.question;
+    const previous = typeof context === "string" ? context : context.at(-1)?.topic || context.at(-1)?.question;
     const history = typeof context === "string" ? context :
       context.map(turn => turn.question + "\n" + turn.answer).join("\n").slice(-850);
     const topic = previous && query.length < 65 ? previous.slice(0, 240) + "\n" + query : query;
@@ -163,7 +163,7 @@ export async function askTutor(
 
 // An explicit Xcode launch flag exercises the real tutor without saving test chats.
 if (NativeModules.PohaSearch?.verifyTutor) {
-  void verifyOnDevice();
+  void verifyOnDevice().catch(error => console.warn("Tutor verification failed", error));
 }
 
 async function verifyOnDevice() {
@@ -172,27 +172,27 @@ async function verifyOnDevice() {
   const results: unknown[] = [];
   function record(value: unknown) {
     results.push(value);
-    report.write(JSON.stringify(results));
+    return report.write(JSON.stringify(results));
   }
   try {
-    record({ books: await checkTutor() });
+    await record({ books: await checkTutor() });
     for (const [language, grade, subject, question] of [
       ["dari", 7, "physics", "اندازهگیری کتله"],
       ["pashto", 11, "pashto", "ناول څه ته وایي؟"],
     ] as const) {
       const result = await askTutor(question, language, grade, [], () => {}, undefined, subject);
-      record({ language, answer: result?.answer, sources: result?.sources.map(s => s.chunk_id) });
+      await record({ language, answer: result?.answer, sources: result?.sources.map(s => s.chunk_id) });
     }
     const followUp = await askTutor("Which instrument is used?", "english", 7,
       [{ question: "How do we measure mass?", answer: "We compare it with known masses." }],
       () => {}, undefined, "physics");
-    record({ followUp: followUp?.answer });
+    await record({ followUp: followUp?.answer });
     const controller = new AbortController();
     const stopped = await askTutor("Explain more", "english", 7,
       [{ question: "What is mass?", answer: "Mass measures the amount of matter." }],
       progress => { if (progress.text.length > 10) controller.abort(); }, controller.signal, "physics");
-    record({ stopped: controller.signal.aborted && !stopped });
+    await record({ stopped: controller.signal.aborted && !stopped });
   } catch (error) {
-    record({ error: String(error) });
+    await record({ error: String(error) });
   }
 }

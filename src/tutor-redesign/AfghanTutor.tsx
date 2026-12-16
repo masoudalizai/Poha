@@ -1,3 +1,4 @@
+import { restoreConversations, restoreProgress, withQuestion } from "../tutor/saved-data";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState } from "react";
@@ -26,11 +27,6 @@ const initial: Student = {
   started: false, grade: 11, language: "dari", appearance: "light", name: "", conversations: [], progress: {}, physicsQuizHistory: {},
 };
 
-function validConversation(item: Conversation) {
-  return typeof item?.id === "string" && Number.isFinite(item.updatedAt) && Array.isArray(item.messages) && item.messages.length > 0 &&
-    item.messages.every((message) => (message?.role === "student" || message?.role === "tutor") && typeof message.text === "string");
-}
-
 function readStudent(): Student {
   const raw = readSavedState(storage);
   const existing = raw ?? readSavedState();
@@ -43,8 +39,8 @@ function readStudent(): Student {
     language: parsed.language === "pashto" || parsed.language === "english" ? parsed.language : "dari",
     appearance: parsed.appearance === "dark" || parsed.appearance === "system" ? parsed.appearance : "light",
     name: typeof parsed.name === "string" ? parsed.name.slice(0, 45) : "",
-    conversations: Array.isArray(parsed.conversations) ? parsed.conversations.filter(validConversation) : [],
-    progress: parsed.progress && typeof parsed.progress === "object" ? parsed.progress : {},
+    conversations: restoreConversations(parsed.conversations),
+    progress: restoreProgress(parsed.progress, catalog),
     physicsQuizHistory: parsed.physicsQuizHistory && typeof parsed.physicsQuizHistory === "object" ? parsed.physicsQuizHistory : {},
   };
 }
@@ -72,6 +68,7 @@ function restoreLesson(lessonId?: string): LessonContext | undefined {
 
 export default function AfghanTutor() {
   const [student, setStudent] = useState(initial);
+  const restoreFailed = useRef(false);
   const [ready, setReady] = useState(false);
   const [storageError, setStorageError] = useState(false);
   const [tab, setTab] = useState<Tab>("home");
@@ -95,6 +92,7 @@ export default function AfghanTutor() {
       setStudent(saved);
       setLibraryGrade(saved.grade);
     } catch {
+      restoreFailed.current = true;
       setStorageError(true);
     }
     setReady(true);
@@ -113,13 +111,18 @@ export default function AfghanTutor() {
   }, [!!thread]);
 
   useEffect(() => {
-    if (!ready || !student.started) return;
-    try {
-      writeSavedState(JSON.stringify(student), storage);
-      setStorageError(false);
-    } catch {
-      setStorageError(true);
+    if (!ready || restoreFailed.current || !student.started) return;
+    let current = true;
+    async function save() {
+      try {
+        await writeSavedState(JSON.stringify(student), storage);
+        if (current) setStorageError(false);
+      } catch {
+        if (current) setStorageError(true);
+      }
     }
+    void save();
+    return () => { current = false; };
   }, [ready, student]);
 
   function navigate(next: Tab) {
@@ -195,10 +198,8 @@ export default function AfghanTutor() {
     const scope = thread.lesson;
     const replyLanguage = lessonChatLanguage(scope?.book.language, subject === "english" ? "english" : language);
     const previous = conversations.find((item) => item.id === id);
-    const messages = previous?.messages ?? [];
-    const last = messages.at(-1);
-    const retry = last?.role === "student" && last.text === text;
-    const turns = recentTutorTurns(retry ? messages.slice(0, -1) : messages, thread.search);
+    const messages = withQuestion(previous?.messages ?? [], text);
+    const turns = recentTutorTurns(messages.slice(0, -1), thread.search);
     const controller = new AbortController();
     job.current = controller;
     setThread({ ...thread, id });
@@ -206,7 +207,7 @@ export default function AfghanTutor() {
     setStudent((old) => ({
       ...old,
       conversations: [{ id, updatedAt: Date.now(), search: thread.search, lessonId: scope?.lesson.id,
-        messages: retry ? messages : [...messages, { role: "student", text }] },
+        messages },
         ...old.conversations.filter((item) => item.id !== id)],
     }));
     let reply: Message;

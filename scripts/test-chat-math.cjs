@@ -45,4 +45,14 @@ const { decodeReaderEntities } = require("../src/tutor-redesign/reader-entities.
 assert.equal(decodeReaderEntities("درس&zwnj;ها &#x1F4D6; &#8722;"), "درس‌ها 📖 −");
 assert.equal(decodeReaderEntities("&#0; &#xD800; &#x110000; &unknown; &amp;lt;"),
   "&#0; &#xD800; &#x110000; &unknown; &lt;");
+
+const plain = (value) => formatTutorText(value).replace(/[\u2066\u2069]/g, "");
+assert.equal(plain(String.raw`$\frac{\sqrt{x}}{2}$`), "(√(x))/(2)");
+assert.equal(plain("$\\frac{2}{3}^{2}$"), "((2)/(3))²");
+assert.equal(plain("$\\frac{\\frac{x}{y}}{\\sqrt{z}}$"), "((x)/(y))/(√(z))");
+assert.equal(plain("$x^{\\frac{1}{2}}$"), "x^(½)");
+assert.equal(plain("$\\alpha \\neq \\beta$"), "α≠β");
+assert.equal(plain("$x\\geq y\\leq z$"), "x≥y≤z");
+assert.equal(formatTutorText("The prices are $5 and $10."), "The prices are $5 and $10.");
+assert.equal(plain("Price \\$5 and $x^2$"), "Price $5 and x²");
 console.log("Verified clear chat equations, intact inline prose and matching lesson math.");

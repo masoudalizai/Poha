@@ -52,7 +52,7 @@ export default function Chat({ language, grade, subject, setSubject, conversatio
   const [draft, setDraft] = useState("");
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
-  const lastScroll = useRef<{ id?: string; count: number }>(undefined);
+  const followLatest = useRef(true);
   const messages = conversation?.messages ?? [];
 
   useEffect(() => {
@@ -72,6 +72,7 @@ export default function Chat({ language, grade, subject, setSubject, conversatio
   }, [drawer]);
 
   function reset(id?: string) {
+    followLatest.current = true;
     setDrawer(false);
     setDraft("");
     if (id) open(id);
@@ -81,6 +82,7 @@ export default function Chat({ language, grade, subject, setSubject, conversatio
   function submit(text: string) {
     const trimmed = text.trim();
     if (!trimmed || busy) return;
+    followLatest.current = true;
     send(trimmed);
     setDraft("");
   }
@@ -101,12 +103,12 @@ export default function Chat({ language, grade, subject, setSubject, conversatio
         <View style={shared.flex} importantForAccessibility={drawer ? "no-hide-descendants" : "auto"} aria-hidden={drawer}>
           <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" style={shared.flex}
             contentContainerStyle={[styles.thread, messages.length === 0 && styles.emptyThread]}
+            scrollEventThrottle={32}
+            onScroll={({ nativeEvent: { contentSize, contentOffset, layoutMeasurement } }) => {
+              followLatest.current = contentSize.height - layoutMeasurement.height - contentOffset.y < 88;
+            }}
             onContentSizeChange={() => {
-              const id = conversation?.id;
-              const count = messages.length + (pending ? 0.5 : 0);
-              if (!count || (lastScroll.current?.id === id && lastScroll.current?.count === count)) return;
-              lastScroll.current = { id, count };
-              scroll.current?.scrollToEnd({ animated: false });
+              if (followLatest.current) scroll.current?.scrollToEnd({ animated: false });
             }}>
             {messages.length === 0 ? (
               <View style={styles.empty}>
