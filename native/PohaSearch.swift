@@ -129,13 +129,16 @@ final class PohaSearch: NSObject {
     func status(_ resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock) {
         var dir = URL.applicationSupportDirectory.appending(path: ".poha")
         let model = "gemma-4-E4B-pedagogy1K.Q4_K_M.gguf"
-        let expected = [model: 5335292352, "vectors.bin": 19869696, "metadata.sqlite": 1,
+        let expected = ["vectors.bin": 19869696, "metadata.sqlite": 69472256,
                         "embedding/tokenizer.json": 1, "embedding/model.safetensors": 1,
                         "embedding/2_Dense/model.safetensors": 1, "embedding/3_Dense/model.safetensors": 1]
         do {
             var options = URLResourceValues()
             options.isExcludedFromBackup = true
             try dir.setResourceValues(options)
+            // The USB installer checks SHA-256. Catch incomplete transfers here.
+            let bytes = try dir.appending(path: model).resourceValues(forKeys: [.fileSizeKey]).fileSize
+            guard bytes == 5_331_575_232 else { throw SearchError.invalidWeights }
             for (file, size) in expected {
                 let actual = try dir.appending(path: file).resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
                 guard size == 1 ? actual > 0 : actual == size else { throw SearchError.invalidIndex }

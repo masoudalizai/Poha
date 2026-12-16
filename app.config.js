@@ -4,7 +4,7 @@ module.exports = ({ config }) => {
   const endpoint = process.env.EXPO_PUBLIC_TUTOR_URL ?? "http://127.0.0.1:8879";
   config.ios = {
     ...config.ios,
-    bundleIdentifier: "com.masoudalizai.poha",
+    bundleIdentifier: process.env.POHA_BUNDLE_ID || "com.masoudalizai.poha",
     deploymentTarget: "17.0",
   };
   if (endpoint.startsWith("http://")) {

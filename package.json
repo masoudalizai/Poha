@@ -43,6 +43,7 @@
     "reset-project": "node ./scripts/reset-project.js",
     "android": "expo start --android",
     "ios": "expo start --ios",
+    "assets": "python3 scripts/prepare-poha.py",
     "iphone": "bash scripts/install-iphone.sh",
     "web": "expo start --web",
     "tutor": "node scripts/start-tutor.cjs",

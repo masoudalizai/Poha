@@ -1,63 +1,152 @@
 # Poha (پوهه)
 
-The illustrated student app is at `/`. It has English, Dari, and Pashto
-onboarding for Grades 7–12. Home and Books use the 67 bundled textbooks.
-The standalone iPhone app runs lessons, progress, retrieval and generation locally.
-Web and Android previews use the host tutor for chat.
+Poha is an offline iPhone tutor for students in grades 7–12. Read 67 Afghan
+textbooks, ask questions in Dari, Pashto or English, and check the passages
+used to answer. Poha also saves reading progress and chat history and offers
+physics practice quizzes.
 
-Choose **Settings → Open classic layout**, or open `/classic`, to use the
-previous interface. The illustrated app copies existing chats and preferences
-on first launch and keeps a separate local record after that. The classic
-interface keeps its own saved state.
+After setup, the iPhone searches the textbooks and generates answers locally.
+You can disconnect the Mac, turn off Wi-Fi and use the app without Expo Go,
+a running development server or a cloud API.
 
-Run `python scripts/bundle-lessons.py` from this folder to refresh the bundled
-lesson content after updating the active vector library.
+[Download the model](https://www.kaggle.com/datasets/mohammadmasoudalizai/poha-gemma-4-e4b-merge-v9) ·
+[Download the textbook index](https://www.kaggle.com/datasets/mohammadmasoudalizai/poha-textbook-index) ·
+[Get EmbeddingGemma access](https://huggingface.co/google/embeddinggemma-300m)
 
-Poha uses EmbeddingGemma 300M to search the existing 67-book
-textbook vector database. It gives the retrieved passages to the answer model,
-which writes the answer in the selected language.
-The chat shows the passages supplied to the model with their book, section,
-and line range in the source text. New chats in the illustrated app search all
-grades by default. Tap the grade button to limit a search to your grade, or
-use the subject menu to limit it to one subject. Chats opened from a lesson
-start with that lesson's grade and subject. The Stop button cancels the current answer.
-The existing practice quiz is available from Settings and in the classic layout.
+## Install on iPhone
 
-## Install Poha on an iPhone over USB
+### 1. Prepare the Mac and phone
 
-Use this Mac with Xcode, Homebrew CocoaPods and Ruby, Node, Python 3.11+ and
-a Personal Team selected in Xcode. The installer stages source and locked dependencies in
-`~/Library/Caches/PohaUSB/project` outside iCloud Drive. Connect a trusted, unlocked iPhone with Developer Mode on. The
-native embedding libraries require iOS 17 or newer. Allow at least 7 GB
-for the installed files plus free space for iOS to install the app.
+- Use a Mac with full Xcode installed. Open Xcode once to finish setup and
+  sign in to your Apple Account under Settings → Accounts. Select your team
+  and create an Apple Development certificate in Manage Certificates if needed.
+- Install Homebrew, Node.js 24.3+ on the 24.x line, npm, Python 3.11 or newer,
+  Ruby and CocoaPods. The scripts use Homebrew's Ruby and CocoaPods.
+- Use an iPhone with iOS 17 or later. Allow at least 7 GB of free phone storage
+  plus space for installation. The Mac needs room for both the compressed
+  and extracted model, Xcode builds and dependencies.
+- Connect the unlocked iPhone by USB, trust the Mac, pair it in Xcode and
+  enable **Settings → Privacy & Security → Developer Mode** on the phone.
+  Follow the restart prompt if shown.
 
-    npm run iphone
+```bash
+brew install node@24 python@3.14 ruby cocoapods
+export PATH="$(brew --prefix node@24)/bin:$PATH"
+git clone https://github.com/masoudalizai/Poha.git
+cd Poha
+python3.14 -m venv .expo/tools
+source .expo/tools/bin/activate
+python -m pip install "kaggle==2.2.5" six huggingface_hub
+```
 
-With multiple phones connected, use `npm run iphone -- DEVICE_UDID`.
-Set `POHA_TEAM` to the signing team ID if Xcode has multiple accounts.
-The installer uses Expo SDK 58, generates the iOS project, attaches the
-Swift packages and native bridge, then signs and installs a Release build.
-Allow network access during setup for build dependencies, Apple signing and
-first-launch verification. For seven-day Personal Team renewal, reconnect
-and run the same command before expiration. Keep the installed app in place
-to retain progress and reuse unchanged assets.
+### 2. Download and verify the model and database
 
-The default source folder is `~/Documents/ChatGPT/Dataset for fintuning`.
-Set `POHA_DATASET` to override it. The script needs `rag_kaggle_handoff.zip`
-and the benchmark GGUF under `kaggle-output/gemma-4-e4b-merge-latest`.
-The first run uses the Mac's Hugging Face login or HF_TOKEN to fetch the
-pinned google/embeddinggemma-300m snapshot after license acceptance.
-The script verifies SHA-256 digests before copying the models and index to
-`Library/Application Support/.poha` inside the private app container.
-The app excludes that directory from backups when checking the assets.
-Reinstalling after deleting the app requires transferring all assets again.
+Sign in to Kaggle. On Hugging Face, open
+[google/embeddinggemma-300m](https://huggingface.co/google/embeddinggemma-300m),
+accept Google's terms and use a read token from the same account. Keep your
+credentials out of Git. The installer also accepts `HF_TOKEN`.
 
-After setup, quit Poha, disconnect USB, enable Airplane Mode and disable Wi-Fi.
-Launch Poha and use Settings → Check tutor. Verify 67 books, then try a
-Grade 7 physics question in Dari and a Grade 11 Pashto question. Check the
-source excerpts, ask a follow-up, stop a new answer and reopen a saved chat.
+```bash
+kaggle auth login
+hf auth login
+npm run assets
+```
 
-## Start on Windows
+The command runs the Kaggle CLI, fetches the pinned EmbeddingGemma files
+from Hugging Face, then checks SHA-256 hashes on the Mac. Run it before
+connecting the iPhone if you want to finish the large downloads first.
+The USB installer repeats verification and reuses cached files.
+
+| Asset | What Poha uses |
+| --- | --- |
+| [Gemma 4 E4B Merge V9](https://www.kaggle.com/datasets/mohammadmasoudalizai/poha-gemma-4-e4b-merge-v9/versions/1) | Standalone text-only Pedagogy-1K Q4_K_M GGUF, 5,331,575,232 bytes. No separate adapter required. |
+| [Poha Textbook Index](https://www.kaggle.com/datasets/mohammadmasoudalizai/poha-textbook-index/versions/1) | The iPhone files from the TestingData RAG handoff. `metadata.sqlite` stores 19,404 passages. `vectors.bin` contains their matching 256-dimensional embeddings. |
+| [EmbeddingGemma 300M](https://huggingface.co/google/embeddinggemma-300m/tree/57c266a740f537b4dc058e1b0cda161fd15afa75) | The Kaggle index includes the revision and file hashes in `embedding-model-files.json`. The weights come from Hugging Face at this exact revision. |
+
+**Version numbering** — the model comes from version **9** of the merge
+notebook. The dedicated Kaggle dataset starts at release **1**, which is
+why the CLI paths end in `/1`. Merge version 10 is excluded.
+
+<details>
+<summary>Run the Kaggle commands manually or inspect the checksums</summary>
+
+From the repository root, these commands populate the same cache as the installer.
+
+```bash
+kaggle datasets download -d mohammadmasoudalizai/poha-textbook-index/1 --unzip -p .expo/kaggle/index
+kaggle datasets download -d mohammadmasoudalizai/poha-gemma-4-e4b-merge-v9/1 --unzip -p .expo/kaggle/v9
+npm run assets
+```
+
+The expected SHA-256 of `gemma-4-E4B-pedagogy1K.Q4_K_M.gguf` is
+`9e27be3cbb63b3db310e9c5342654d3f367ab885a8cce96b63c77f44bf93013c`.
+[The preparation script](scripts/prepare-poha.py) pins the index and
+embedding manifest hashes too. A checksum failure stops installation.
+Move the affected cache file aside, download the matching dataset again
+and rerun the checks. Keep the database and vectors from the same release.
+
+For a local install, set `POHA_DATASET` to a folder containing the original
+`rag_kaggle_handoff.zip` and the **version 9** GGUF directly inside it.
+The same hashes are required in both modes. Run `unset POHA_DATASET` to use
+the public Kaggle downloads. Earlier iPhone 17 measurements used a different
+model hash and do not establish version 9 performance.
+
+</details>
+
+### 3. Sign and install over USB
+
+Use a unique bundle identifier for your Apple team. Replace the example
+below and keep the same value for future installs on that phone. Existing
+Poha installations should keep their original identifier to retain history.
+
+```bash
+export POHA_BUNDLE_ID="com.yourname.poha"
+npm run iphone
+```
+
+The script selects the first Apple Development signing identity. If you have
+several teams, set `export POHA_TEAM="YOURTEAMID"` before running it. With
+multiple devices connected, copy the iPhone's Identifier from Xcode →
+Devices and Simulators and run `npm run iphone -- DEVICE_UDID`.
+
+The installer stages the project in `~/Library/Caches/PohaUSB/project`,
+installs locked dependencies, builds an Expo SDK 58 Release app and copies the
+verified assets into `Library/Application Support/.poha` in the app's private
+container. Leave the phone unlocked until Poha launches. Allow development
+signing and trust the developer profile on the phone if prompted.
+
+For another iPhone, repeat the USB step with that phone. With a free
+[Apple Personal Team](https://developer.apple.com/support/compare-memberships/),
+rebuild and reinstall every seven days. In a new terminal, reactivate
+`source .expo/tools/bin/activate` and restore the same Node path, team and
+bundle identifier. Keep the app installed during renewal. Deleting it
+removes on-device history, progress and model files.
+
+## Use Poha
+
+1. Choose a language and grade. Open **Settings → Check tutor** and confirm
+   that Poha reports 67 books.
+2. Open **Books**, choose a subject and lesson, then ask the tutor about it.
+   A lesson chat starts with that book's grade and subject. A new chat from
+   **Home** searches all grades until you select filters.
+3. Try “How do we measure mass?” Open the source excerpts under the reply
+   to check the textbook, section and lines. Models can give incorrect
+   answers, and some extracted textbook passages contain transcription errors.
+4. Tap **Stop** to interrupt generation. Reopen saved conversations from
+   **History**. Use **Settings** for quizzes, appearance and the classic layout.
+   The illustrated and classic layouts keep separate saved state.
+
+To verify offline operation, disconnect USB, enable Airplane Mode, switch
+off Wi-Fi, reopen Poha and ask a new question. Initial setup still needs
+internet access for downloads, signing and device verification.
+
+## Developer previews
+
+Web and Android previews use a separate host service for chat. These
+optional instructions assume you already have the external tutor service
+and its Python environment. They are unnecessary for the standalone iPhone app.
+
+### Windows
 
 From this app directory, run the local tutor service in one terminal:
 
@@ -68,17 +157,17 @@ In another terminal, open the Expo web app:
     npm run web -- --localhost
 
 Choose a grade and language in the app, then open Poha. Use
-**Settings → Check connection** to verify the link to the tutor service.
+**Settings → Check tutor** to verify the link to the tutor service.
 The first question loads both models. Later questions reuse them while
 the service stays open. Both models and the database run on the Windows
 computer without an internet service.
 
-The launcher uses the adjacent \`my tech/tutor-rag\` service and the existing
-\`my tech/vector-pilot\` Python environment. If those folders are moved, set
-\`AFGHAN_TUTOR_RAG_HOME\` and \`AFGHAN_TUTOR_PYTHON\` to their new absolute paths,
-and update the model and database paths in the service's \`rag_config.json\`.
+The launcher uses the adjacent `my tech/tutor-rag` service and the existing
+`my tech/vector-pilot` Python environment. If those folders are moved, set
+`AFGHAN_TUTOR_RAG_HOME` and `AFGHAN_TUTOR_PYTHON` to their new absolute paths,
+and update the model and database paths in the service's `rag_config.json`.
 
-## Preview on an iPhone with Safari
+### Safari on iPhone
 
 Connect the phone and PC to the same trusted Wi-Fi network. Run `ipconfig`
 and replace `192.168.100.5` below with the IPv4 address under the Wi-Fi adapter.
@@ -97,8 +186,7 @@ $env:EXPO_PUBLIC_TUTOR_KEY = "PASTE_KEY_HERE"
 npx expo start --lan --port 8081
 ```
 
-Open `http://192.168.100.5:8081` in Safari and select **Settings → Check
-connection**. Keep both windows open. The tutor issues a fresh key on restart,
+Open `http://192.168.100.5:8081` in Safari and select **Settings → Check tutor**. Keep both windows open. The tutor issues a fresh key on restart,
 so restart the preview with that key too. If the ports are in use, choose
 another tutor port with `--port` and update the tutor URL, or choose another
 preview port and update the Safari URL and allowed origin together.
@@ -110,7 +198,19 @@ The phone runs the interface. The Windows service performs both model stages
 and must be reachable whenever the chat is used. The local-network mode uses
 HTTP and is intended for development on a trusted network.
 
-## Checks
+## Development checks
 
-    npm run test:physics
-    npx tsc --noEmit
+```bash
+npm ci
+npx tsc --noEmit
+node --test tests/*.test.cjs
+npm run test:physics
+node scripts/test-lesson-questions.cjs
+node scripts/test-chat-math.cjs
+python3 -B tests/test_prepare_poha.py
+```
+
+The illustrated layout lives at `/` and the classic layout at `/classic`.
+To rebuild the bundled reader from the original external vector library,
+run `python3 scripts/bundle-lessons.py`. The public index already works
+with the lessons checked into this repository.

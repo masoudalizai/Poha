@@ -34,6 +34,7 @@ end
 end
 target.build_configurations.each do |config|
   config.build_settings["DEVELOPMENT_TEAM"] = ENV.fetch("POHA_TEAM")
+  config.build_settings["PRODUCT_BUNDLE_IDENTIFIER"] = ENV.fetch("POHA_BUNDLE_ID", "com.masoudalizai.poha")
   config.build_settings["CODE_SIGN_STYLE"] = "Automatic"
 end
 project.save

@@ -14,7 +14,8 @@ if len(phones) != 1:
     sys.exit("Connect one unlocked iPhone by USB or pass its UDID after npm run iphone --")
 print(phones[0])')
 fi
-bundle=com.masoudalizai.poha
+export POHA_BUNDLE_ID="${POHA_BUNDLE_ID:-com.masoudalizai.poha}"
+bundle="$POHA_BUNDLE_ID"
 destination="Library/Application Support/.poha"
 python3 scripts/prepare-poha.py
 if [[ "${POHA_SKIP_BUILD:-0}" != 1 ]]; then
