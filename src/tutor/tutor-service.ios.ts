@@ -2,6 +2,7 @@ import { NativeModules } from "react-native";
 import type { LlamaContext } from "llama.rn";
 import { subjects, type Language, type Subject } from "./content";
 import { catalog, readLesson } from "../tutor-redesign/books";
+import { lessonSeed } from "./lesson-questions";
 import { TutorError, subjectApiNames, type Answer, type PendingAnswer, type TutorSearch,
   type TutorTurn, type TutorLesson, type TutorSource } from "./tutor-common";
 export * from "./tutor-common";
@@ -176,6 +177,20 @@ async function verifyOnDevice() {
   }
   try {
     await record({ books: await checkTutor() });
+    const lesson = catalog.find(book => book.id === "g7-biology")?.lessons[0];
+    if (!lesson) throw new Error("Missing Grade 7 Biology lesson");
+    const filters = {};
+    await lessonScope({ id: "g7-biology:4035" }, filters);
+    const passages = await search.search("سنترومیر", filters);
+    if (passages.length !== 3 || !passages[0].text.includes("سنترومیر")) {
+      throw new Error("Unexpected lesson boundaries or passage ranking");
+    }
+    const biology = await askTutor(lessonSeed(lesson.title, "dari", false), "dari", 7, [],
+      () => {}, undefined, "biology", { id: lesson.id });
+    if (!biology?.answer || biology.sources.length !== 1 || biology.sources[0].book_id !== "g7-biology") {
+      throw new Error("Missing Biology explanation or textbook source");
+    }
+    await record({ biology: biology.answer, sources: biology.sources.map(s => s.chunk_id) });
     for (const [language, grade, subject, question] of [
       ["dari", 7, "physics", "اندازهگیری کتله"],
       ["pashto", 11, "pashto", "ناول څه ته وایي؟"],

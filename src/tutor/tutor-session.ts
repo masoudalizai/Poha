@@ -31,6 +31,10 @@ const missingQuestions = {
 
 function withQuestion(messages: Message[], text: string): Message[] {
   const last = messages.at(-1);
+  if (last?.role === "tutor" && last.kind === "error") {
+    const question = messages.at(-2);
+    if (question?.role === "student" && question.text === text) return messages.slice(0, -1);
+  }
   return last?.role === "student" && last.text === text ? messages : [...messages, { role: "student", text }];
 }
 

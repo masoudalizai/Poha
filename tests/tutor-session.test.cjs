@@ -148,6 +148,17 @@ test("lesson questions become available context on follow-up, with no read on a 
   assert.equal(available.id, lesson.id);
 });
 
+test("retrying a failed lesson replaces the error and keeps the question and scope", async t => {
+  const ask = t.mock.fn(async () => answer);
+  const lesson = { id: "g7-biology:0", title: "Cells", read: async () => "" };
+  const question = { role: "student", text: "Explain this lesson: Cells" };
+  const failed = { role: "tutor", kind: "error", text: "Try again." };
+  const state = chat(ask, [{ id: "a", lessonId: lesson.id, messages: [question, failed] }]);
+  await state.send({ ...illustrated, id: "a", search: { grade: 7, subject: "biology" }, lesson, text: question.text });
+  assert.deepEqual(ask.mock.calls[0].arguments[7], { id: lesson.id });
+  assert.deepEqual(state.conversations[0].messages.map(message => message.text), [question.text, answer.answer]);
+});
+
 test("stopping during a lesson read skips generation", async t => {
   const ask = t.mock.fn();
   const state = chat(ask);
