@@ -230,6 +230,9 @@ python3 -B -m unittest discover -s tests
 
 The illustrated layout lives at `/` and the classic layout at `/classic`.
 
+For an optional Codex architecture review, follow the
+[companion skill setup](.agents/skills/README.md).
+
 ### Rebuild lessons from the original vector library
 
 This optional step regenerates the reader content in `assets/lessons/`.
