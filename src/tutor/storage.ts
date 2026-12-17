@@ -1,9 +1,7 @@
-const key = "afghan-tutor-state-v1";
-
-export function readSavedState(storageKey = key) {
+export function readSavedState(storageKey: string) {
   return localStorage.getItem(storageKey);
 }
 
-export function writeSavedState(value: string, storageKey = key) {
+export function writeSavedState(value: string, storageKey: string) {
   localStorage.setItem(storageKey, value);
 }

@@ -1,5 +1,4 @@
-import type { Grade, Subject } from "./content";
-import type { Message } from "./Chat";
+import type { Grade, Language, Subject } from "./content";
 
 export const subjectApiNames: Partial<Record<Subject, string>> = {
   computer: "Computer",
@@ -19,6 +18,16 @@ export type TutorSource = {
   end_line: number;
   text: string;
 };
+
+type TutorMessage = {
+  role: "tutor"; text: string; sources?: TutorSource[];
+  kind?: "answer" | "clarification" | "source-only" | "error" | "stopped";
+  grade?: TutorSearch["grade"]; subject?: Subject; topicQuery?: string;
+  summary?: string;
+  language?: Language | "english";
+};
+export type Message = { role: "student"; text: string } | TutorMessage;
+export type Conversation = { id: string; updatedAt: number; messages: Message[]; search?: TutorSearch; lessonId?: string };
 
 export type Answer = {
   answer: string;

@@ -27,7 +27,7 @@ objects = Xcodeproj::Project::Object
     target.frameworks_build_phase.files << build
   end
 end
-%w[PohaSearch.swift PohaSearch.m].each do |file|
+%w[OfflineAssets.swift PohaSearch.swift PohaSearch.m].each do |file|
   path = "../native/#{file}"
   next if project.files.any? { |ref| ref.path == path }
   target.add_file_references([project.main_group.new_file(path)])

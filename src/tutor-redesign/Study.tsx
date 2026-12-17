@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
 import { grades, type Grade } from "../tutor/content";
+import type { Progress, Reading } from "../tutor/saved-data";
 import LessonContent from "./LessonContent";
-import { lessonQuestionSpans } from "./lesson-questions";
+import { lessonQuestionSpans } from "../tutor/lesson-questions";
 import { bookSubject, catalog, readLesson, type Book, type Lesson } from "./books";
 import { Action, Brand, Copy, Crop, gradeLabel, Heading, locales, Mark, Page, Panel, say, styles, SubjectMark, subjectLabel, Theme, useTheme, Words, type Locale } from "./ui";
 
@@ -73,9 +74,6 @@ export function WelcomeScreen({ start, initialLocale, initialGrade }: { start: (
     </View>
   </ScrollView></Theme.Provider>;
 }
-
-export type Reading = { last?: string; completed: string[]; updated: number };
-export type Progress = Record<string, Reading>;
 
 export function Home({ grade, name, progress, browse, chat, resume }: {
   grade: Grade; name: string; progress: Progress; browse: (book?: Book) => void; chat: () => void; resume: (book: Book, lesson: Lesson) => void;

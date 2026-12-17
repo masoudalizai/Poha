@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
-import type { Conversation } from "../tutor/Chat";
+import type { Conversation } from "../tutor/tutor-common";
 import { grades, isGrade, subjectsForGrade, type Grade, type Subject } from "../tutor/content";
 import type { PendingAnswer, TutorSearch, TutorSource } from "../tutor/tutor-service";
 import { formatTutorText } from "../tutor/tutor-text";
 import LessonContent from "./LessonContent";
-import { lessonChatLanguage } from "./lesson-questions";
+import { lessonChatLanguage } from "../tutor/lesson-questions";
 import { SearchBox } from "./Study";
 import { Action, Brand, Copy, gradeLabel, Mark, Page, Panel, say, styles, SubjectMark, subjectLabel, useTheme, Words, type Locale } from "./ui";
 
@@ -117,6 +117,8 @@ export function Thread({ grade, search, changeSearch, thread, pending, activeJob
   const followLatest = useRef(true);
   const messages = thread?.messages ?? [];
   const latestMessage = messages.at(-1);
+  const retryMessage = latestMessage?.role === "tutor" && latestMessage.kind === "error"
+    ? messages.at(-2) : latestMessage;
   const count = messages.length + (pending ? 1 : 0);
   const { subject } = search;
   const availableSubjects = search.grade === null ? allGradeSubjects : subjectsForGrade(search.grade);
@@ -199,9 +201,9 @@ export function Thread({ grade, search, changeSearch, thread, pending, activeJob
         </View>
       </Panel>}
     </ScrollView>
-    {latestMessage?.role === "student" && !activeJob && <Action
+    {retryMessage?.role === "student" && !activeJob && <Action
       title={say(locale, "Retry", "تلاش دوباره", "بیا هڅه وکړئ")} icon="arrow" outline
-      onPress={() => send(latestMessage.text)} />}
+      onPress={() => send(retryMessage.text)} />}
     {latestMessage?.role === "tutor" && latestMessage.kind === "answer" && !activeJob && <View style={[styles.row, { justifyContent: "center", gap: 5, paddingHorizontal: 7 }]}>
       <Action title={say(locale, "Explain more", "بیشتر توضیح بده", "نور یې تشریح کړه")} icon="layers" outline
         onPress={() => submit(say(locale, "Explain more", "بیشتر توضیح بده", "نور یې تشریح کړه"))} />

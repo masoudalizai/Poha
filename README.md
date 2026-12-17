@@ -80,8 +80,8 @@ npm run assets
 
 The expected SHA-256 of `gemma-4-E4B-pedagogy1K.Q4_K_M.gguf` is
 `9e27be3cbb63b3db310e9c5342654d3f367ab885a8cce96b63c77f44bf93013c`.
-[The preparation script](scripts/prepare-poha.py) pins the index and
-embedding manifest hashes too. A checksum failure stops installation.
+[The release description](native/poha-release.json) pins the model, index
+and embedding manifest hashes. A checksum failure stops installation.
 Move the affected cache file aside, download the matching dataset again
 and rerun the checks. Keep the database and vectors from the same release.
 
@@ -116,13 +116,22 @@ and rerun `npm run iphone`. Leave the phone unlocked until Poha launches.
 Trust the developer profile on the phone if prompted.
 
 On a first install, Poha needs an app container before files can transfer.
-On upgrades, the installer stages version 9 in a separate directory before
-installing the new app. Run **Settings → Check tutor** to activate the complete
-set in `Library/Application Support/.poha-v9`. The first upgrade from the
-older layout needs about 7 GB of additional free space because the old
-`.poha` folder stays available for rollback. Later renewals reuse the active
-version 9 files. If a transfer stops, reconnect and rerun the same command
-with the same bundle identifier. Do not delete the app.
+On upgrades, the installer checks the existing files before installing the
+new app. Both the installer and the iPhone check the release marker and
+the exact size of every required file. The Mac also verifies SHA-256 hashes
+before transfer.
+
+Poha keeps a complete `Library/Application Support/.poha-v9` folder in use.
+If that folder is missing or incomplete, Poha activates a complete
+`.poha-v9.incoming` folder at startup or on **Settings → Check tutor**.
+When both copies are incomplete, reconnect and rerun `npm run iphone` with
+the same bundle identifier. Only the incoming folder is restaged. Do not
+delete the app.
+
+Allow about 7 GB of extra space for a replacement. When replacing a damaged
+folder, Poha swaps the two folders in one operation. The displaced files
+remain in the incoming folder until the next transfer. The older `.poha`
+folder stays available for rollback.
 
 For another iPhone, repeat the USB step with that phone. With a free
 [Apple Personal Team](https://developer.apple.com/support/compare-memberships/),
@@ -220,6 +229,9 @@ python3 -B -m unittest discover -s tests
 ```
 
 The illustrated layout lives at `/` and the classic layout at `/classic`.
+
+For an optional Codex architecture review, follow the
+[companion skill setup](.agents/skills/README.md).
 
 ### Rebuild lessons from the original vector library
 

@@ -1,6 +1,5 @@
 import { File, Paths } from "expo-file-system";
 
-const key = "afghan-tutor-state-v1";
 const writes = new Map<string, Promise<void>>();
 
 function snapshot(file: File) {
@@ -15,7 +14,7 @@ function snapshot(file: File) {
   return null;
 }
 
-export function readSavedState(storageKey = key) {
+export function readSavedState(storageKey: string) {
   const primary = new File(Paths.document, storageKey + ".json");
   const backup = new File(Paths.document, storageKey + ".backup");
   const pending = new File(Paths.document, storageKey + ".pending");
@@ -45,7 +44,7 @@ async function commit(value: string, storageKey: string) {
   if (backup.exists) backup.delete();
 }
 
-export function writeSavedState(value: string, storageKey = key) {
+export function writeSavedState(value: string, storageKey: string) {
   const previous = writes.get(storageKey) ?? Promise.resolve();
   const save = previous.catch(() => {}).then(() => commit(value, storageKey));
   writes.set(storageKey, save);

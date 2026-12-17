@@ -1,31 +1,6 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
-
-// Like scripts/test-physics.cjs, run the TypeScript in Node. Replace only the
-// native boundaries so these tests need neither an iPhone nor model weights.
-function loadTutor(name, stubs = {}) {
-  const modules = new Map();
-  function load(filename) {
-    if (!modules.has(filename)) {
-      const module = { exports: {} };
-      const { outputText } = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-      });
-      const requireFromSource = (specifier) => {
-        if (Object.hasOwn(stubs, specifier)) return stubs[specifier];
-        assert.ok(specifier.startsWith("."), `Unexpected dependency: ${specifier}`);
-        return load(path.resolve(path.dirname(filename), specifier + ".ts"));
-      };
-      new Function("require", "module", "exports", outputText)(requireFromSource, module, module.exports);
-      modules.set(filename, module.exports);
-    }
-    return modules.get(filename);
-  }
-  return load(path.resolve(__dirname, "../src/tutor", name + ".ts"));
-}
+const loadTutor = require("./load-tutor.cjs");
 
 const noop = () => {};
 const lessonId = "g11-math:10";
@@ -321,64 +296,4 @@ test("repeated follow-ups search the original topic", async (t) => {
   const turns = [{ question: "Simpler?", answer: "Use a scale.", topic: "How do we measure mass?" }];
   await api.askTutor("Example?", "english", 7, turns, noop);
   assert.equal(api.search.search.mock.calls[0].arguments[0], "How do we measure mass?\nExample?");
-});
-
-test("restore drops unknown subjects and filters reading progress by book", () => {
-  const { restoreConversations, restoreProgress, withQuestion } = loadTutor("saved-data");
-  const [chat] = restoreConversations([{ id: "a", updatedAt: 1, search: { grade: 11, subject: "constructor" },
-    messages: [{ role: "tutor", text: "ok", grade: 11, subject: "obsolete" }] }]);
-  assert.equal(chat.search.subject, undefined);
-  assert.equal(chat.messages[0].subject, undefined);
-  const books = [{ id: "math", lessons: [{ id: "one" }] }];
-  assert.deepEqual(restoreProgress({ math: { last: "one" } }, books).math,
-    { last: "one", completed: [], updated: 0 });
-  assert.deepEqual(restoreProgress({ math: { completed: ["one", "two", "one"] } }, books).math.completed, ["one"]);
-  const interrupted = withQuestion([], "why?");
-  assert.equal(withQuestion(interrupted, "why?"), interrupted);
-  assert.equal(withQuestion(interrupted, "what?").length, 2);
-  assert.equal(withQuestion([...interrupted, ...chat.messages], "why?").length, 3);
-});
-
-test("native saves serialize, propagate failures and recover after an interrupted replacement", async () => {
-  const files = new Map();
-  let failMove = false;
-  class File {
-    constructor(_, name) { this.name = name; }
-    get exists() { return files.has(this.name); }
-    textSync() { return files.get(this.name); }
-    create() { files.set(this.name, ""); }
-    delete() { files.delete(this.name); }
-    async write(value) {
-      await new Promise(resolve => setImmediate(resolve));
-      if (value === "fail") throw Error("write failed");
-      files.set(this.name, value);
-    }
-    async move(target) {
-      await new Promise(resolve => setImmediate(resolve));
-      files.delete(target.name);
-      if (failMove && target.name.endsWith(".json")) throw Error("move failed");
-      files.set(target.name, this.textSync());
-      this.delete();
-      this.name = target.name;
-    }
-  }
-  const api = loadTutor("storage.native", { "expo-file-system": { File, Paths: { document: "" } } });
-  const read = () => api.readSavedState("test");
-  const save = value => api.writeSavedState(value, "test");
-  const first = '{"n":1}', second = '{"n":2}';
-  await Promise.all([save(first), save(second)]);
-  assert.equal(read(), second);
-  await assert.rejects(save("fail"), /write failed/);
-  assert.equal(read(), second);
-  failMove = true;
-  await assert.rejects(save(first), /move failed/);
-  assert.equal(read(), second);
-  failMove = false;
-  await save(first);
-  assert.equal(read(), first);
-  files.clear();
-  files.set("test.pending", second);
-  assert.equal(read(), second);
-  await assert.rejects(save("fail"), /write failed/);
-  assert.equal(read(), second);
 });

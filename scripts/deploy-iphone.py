@@ -8,9 +8,10 @@ import subprocess
 import sys
 import tempfile
 
-LAYOUT = "v9-staged"
-ACTIVE = "Library/Application Support/.poha-v9"
-STAGED = ACTIVE + ".incoming"
+RELEASE = json.loads((Path(__file__).resolve().parents[1] / "native/poha-release.json").read_text())
+LAYOUT = RELEASE["layout"]
+ACTIVE = "Library/Application Support/" + RELEASE["active"]
+STAGED = "Library/Application Support/" + RELEASE["incoming"]
 PRODUCT = Path.home() / "Library/Developer/Xcode/DerivedData/PohaUSB/Build/Products/Release-iphoneos/pwhh.app"
 
 
@@ -29,13 +30,50 @@ def installed(device, bundle):
     return bool(apps)
 
 
+def file_sizes(container):
+    # List a common parent so a missing asset directory is distinct from a failed USB query.
+    data = subprocess.check_output([
+        "xcrun", "devicectl", "device", "info", "files", *container,
+        "--subdirectory", "Library", "--recurse", "--quiet", "--json-output", "-",
+    ])
+    files = json.loads(data)["result"]["files"]
+    if not isinstance(files, list):
+        raise SystemExit("Unexpected device file inventory. Reconnect and retry.")
+    sizes = {}
+    for item in files:
+        relative = item["relativePath"].removeprefix("./").lstrip("/")
+        path = "Library/" + relative.removeprefix("Library/")
+        if not path.startswith((ACTIVE + "/", STAGED + "/")) or item["resources"]["isDirectory"]:
+            continue
+        if item["resources"].get("isSymbolicLink"):
+            continue
+        size = item["metadata"]["size"]
+        if type(size) is not int or size < 0 or path in sizes:
+            raise SystemExit("Unexpected device file metadata. Reconnect and retry.")
+        sizes[path] = size
+    return sizes
+
+
+def complete(sizes, folder):
+    return all(sizes.get(folder + "/" + name) == size for name, size in RELEASE["sizes"].items())
+
+
 def deploy(device, bundle, work, generator):
+    # The incoming destination is the only path cleared by devicectl.
+    if (RELEASE["incoming"] != RELEASE["active"] + ".incoming"
+            or "/" in RELEASE["incoming"] or RELEASE["active"] in ("", ".", "..")):
+        raise SystemExit("Invalid asset directories in native/poha-release.json")
     # Snapshot the product before checking its identity, including on skipped builds.
     app = work / "pwhh.app"
     run("ditto", PRODUCT, app)
     with (app / "Info.plist").open("rb") as stream:
         info = plistlib.load(stream)
-    if info.get("CFBundleIdentifier") != bundle or info.get("PohaAssetLayout") != LAYOUT:
+    try:
+        release = json.loads(info.get("PohaAssetRelease", "null"))
+    except (TypeError, ValueError):
+        release = None
+    if (info.get("CFBundleIdentifier") != bundle or info.get("PohaAssetLayout") != LAYOUT
+            or release != RELEASE):
         raise SystemExit("Cached app does not match the requested bundle or asset layout. Rebuild without POHA_SKIP_BUILD.")
     run("codesign", "--verify", "--strict", app)
 
@@ -47,23 +85,32 @@ def deploy(device, bundle, work, generator):
         # First installation creates the container. There is no previous app to preserve.
         run(*install)
 
-    def ready(folder):
+    def ready(sizes, folder):
+        if not complete(sizes, folder) or sizes.get(folder + "/ready") != len(LAYOUT.encode()):
+            return False
         target = work / "readback"
         target.unlink(missing_ok=True)
-        result = subprocess.run((*ctl, "copy", "from", *container, "--source", folder + "/ready",
-                                 "--destination", target, "--quiet"), stderr=subprocess.PIPE)
-        return result.returncode == 0 and target.read_bytes() == LAYOUT.encode()
+        run(*ctl, "copy", "from", *container, "--source", folder + "/ready",
+            "--destination", target, "--quiet")
+        return target.read_bytes() == LAYOUT.encode()
+
+    def usable_copy():
+        sizes = file_sizes(container)
+        return ready(sizes, ACTIVE) or ready(sizes, STAGED)
 
     # A previous run may have finished copying but stopped before install or first launch.
-    if not (upgrade and (ready(ACTIVE) or ready(STAGED))):
+    if not (upgrade and usable_copy()):
         # Only the disposable incoming directory may be replaced on a retry.
         copy = (*ctl, "copy", "to", *container)
         run(*copy, "--source", ".expo/poha", "--destination", STAGED, "--remove-existing-content", "true")
-        run(*copy, "--source", generator, "--destination", STAGED + "/" + generator.name)
+        run(*copy, "--source", generator, "--destination", STAGED + "/" + RELEASE["model"])
+        if not complete(file_sizes(container), STAGED):
+            raise SystemExit("Incomplete asset transfer. Reconnect and run npm run iphone again.")
         marker = work / "ready"
         marker.write_text(LAYOUT)
         run(*copy, "--source", marker, "--destination", STAGED + "/ready")
-        if not ready(STAGED):
+        # The running app may already have activated the incoming copy.
+        if not usable_copy():
             raise SystemExit("Asset transfer could not be confirmed. Reconnect and run npm run iphone again.")
 
     if upgrade:

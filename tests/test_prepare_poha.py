@@ -30,7 +30,9 @@ class AssetPreparation(unittest.TestCase):
         self.enterContext(patch.multiple(
             poha, ROOT=self.base / "phone", CACHE=self.base / "cache",
             MANIFEST_HASH=sha(self.manifest), INDEX_HASHES={k: sha(v) for k, v in self.index.items()},
-            V9_HASH=sha(b"version 9")))
+            MODEL_HASH=sha(b"version 9"),
+            RELEASE={"sizes": {poha.MODEL: 9, "metadata.sqlite": 8, "vectors.bin": 7,
+                               "embedding/tokenizer.json": 9}}))
         self.enterContext(patch.dict("os.environ", {"POHA_DATASET": "", "HF_TOKEN": "test-token"}))
         self.enterContext(patch.object(poha.shutil, "which", return_value="kaggle"))
         self.run_cli = self.enterContext(patch.object(poha.subprocess, "run", side_effect=self.command))
@@ -62,6 +64,12 @@ class AssetPreparation(unittest.TestCase):
         generator.write_bytes(b"benchmark")
         with self.assertRaisesRegex(SystemExit, "SHA-256 mismatch"):
             poha.main()
+
+    def test_release_mismatch_stops_before_publishing_path(self):
+        poha.RELEASE["sizes"]["embedding/tokenizer.json"] = 8
+        with self.assertRaisesRegex(SystemExit, "asset sizes"):
+            poha.main()
+        self.assertFalse((self.base / "poha-generator-path").exists())
 
     def test_modified_manifest_rejected_before_embedding_download(self):
         self.manifest += b" "

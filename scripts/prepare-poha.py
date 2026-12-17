@@ -7,17 +7,16 @@ import shutil
 import subprocess
 import zipfile
 
-MODEL = "gemma-4-E4B-pedagogy1K.Q4_K_M.gguf"
-MODEL_DATASET = "mohammadmasoudalizai/poha-gemma-4-e4b-merge-v9/1"
-INDEX_DATASET = "mohammadmasoudalizai/poha-textbook-index/1"
-V9_HASH = "9e27be3cbb63b3db310e9c5342654d3f367ab885a8cce96b63c77f44bf93013c"
-INDEX_HASHES = {
-    "metadata.sqlite": "153f6abc5c62c7c30791c6c40fc1322525a93d7ca75b774edcc49d04ed9658a7",
-    "vectors.bin": "8bbf968b3247d1cf71e99c6aa451b5fbcd7e5ae9726b49876a3d5b7a5334c4a9",
-}
-MANIFEST = "embedding-model-files.json"
-MANIFEST_HASH = "1f3754e97468ccaa8bd8bb53766f5a5bf8aac0014fa90712e532843c5ab6202d"
-REVISION = "57c266a740f537b4dc058e1b0cda161fd15afa75"
+RELEASE = json.loads((Path(__file__).resolve().parents[1] / "native/poha-release.json").read_text())
+MODEL = RELEASE["model"]
+MODEL_DATASET = RELEASE["modelDataset"]
+INDEX_DATASET = RELEASE["indexDataset"]
+MODEL_HASH = RELEASE["modelSHA256"]
+INDEX_HASHES = RELEASE["indexSHA256"]
+MANIFEST = RELEASE["embedding"]["manifest"]
+MANIFEST_HASH = RELEASE["embedding"]["sha256"]
+REVISION = RELEASE["embedding"]["revision"]
+MODEL_ID = RELEASE["embedding"]["modelId"]
 ROOT = Path(".expo/poha")
 CACHE = Path(".expo/kaggle")
 
@@ -67,7 +66,7 @@ def prepare_index(dataset):
     if hashlib.sha256(raw).hexdigest() != MANIFEST_HASH:
         raise SystemExit("EmbeddingGemma manifest SHA-256 mismatch")
     manifest = json.loads(raw)
-    if manifest["revision"] != REVISION or manifest["model_id"] != "google/embeddinggemma-300m":
+    if manifest["revision"] != REVISION or manifest["model_id"] != MODEL_ID:
         raise SystemExit("Unexpected embedding manifest")
     return manifest
 
@@ -91,9 +90,9 @@ def prepare_embedding(manifest):
                               Path(os.getenv("HF_HOME") or Path.home() / ".cache/huggingface") / "token")
             token = os.getenv("HF_TOKEN") or (token_path.read_text().strip() if token_path.is_file() else "")
             if not token:
-                raise SystemExit("Accept access at https://huggingface.co/google/embeddinggemma-300m "
+                raise SystemExit(f"Accept access at https://huggingface.co/{MODEL_ID} "
                                  "and run 'hf auth login' or set HF_TOKEN.")
-            url = f"https://huggingface.co/google/embeddinggemma-300m/resolve/{REVISION}/{name}"
+            url = f"https://huggingface.co/{MODEL_ID}/resolve/{REVISION}/{name}"
             subprocess.run(["curl", "-fsSL", "--retry", "4", "--header", "@-", "-o", str(pending), url],
                            input=f"Authorization: Bearer {token}\n", text=True, check=True)
         verify(pending, item["sha256"])
@@ -104,14 +103,25 @@ def prepare_embedding(manifest):
 def main():
     ROOT.mkdir(parents=True, exist_ok=True)
     dataset = Path(os.environ["POHA_DATASET"]).expanduser() if os.getenv("POHA_DATASET") else None
-    prepare_embedding(prepare_index(dataset))
+    manifest = prepare_index(dataset)
+    prepare_embedding(manifest)
     if dataset:
         generator = dataset / MODEL
     else:
         folder = CACHE / "v9"
         download(MODEL_DATASET, folder, [MODEL])
         generator = folder / MODEL
-    verify(generator, V9_HASH)
+    verify(generator, MODEL_HASH)
+    # Only publish a preparation result when every authenticated file is covered
+    # by the size checks used on the phone and during USB transfer.
+    sizes = {MODEL: generator.stat().st_size}
+    sizes.update({name: (ROOT / name).stat().st_size for name in INDEX_HASHES})
+    sizes.update({"embedding/" + item["path"]: (ROOT / "embedding" / item["path"]).stat().st_size
+                  for item in manifest["files"]})
+    if sizes != RELEASE["sizes"]:
+        raise SystemExit("Verified asset sizes do not match native/poha-release.json")
+    if (ROOT / "ready").exists():
+        raise SystemExit("Remove the stale .expo/poha/ready marker before staging assets.")
     (ROOT.parent / "poha-generator-path").write_text(str(generator.resolve()))
 
 
